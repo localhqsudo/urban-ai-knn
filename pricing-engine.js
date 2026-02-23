@@ -3,7 +3,7 @@
  * Orquestra a lógica de Isócronas, KNN e Matriz de Custo para sugerir preços.
  */
 
-const TravelTimeEngine = require('./isochrone');
+const TravelTimeEngine = require('./travel-engine-mapbox');
 const PropertyClassifier = require('./knn-classifier');
 const DisplacementCostMatrix = require('./cost-matrix');
 
@@ -24,12 +24,12 @@ class UrbanAIPricingEngine {
     /**
      * Lógica Principal: Sugere um preço para um imóvel em um dia de evento.
      */
-    suggestPrice(property, event, basePrice) {
+    async async suggestPrice(property, event, basePrice) {
         // 1. Classificação KNN (Perfil do Imóvel)
         const classification = this.classifier.classify(property);
         
         // 2. Análise de Atratividade (Geospatial Intelligence)
-        const attractivity = this.costMatrix.calculateAttractivityScore(property, event);
+        const attractivity = await this.costMatrix.calculateAttractivityScore(property, event);
 
         // 3. Cálculo do Multiplicador de Preço
         let multiplier = 1.0;
@@ -73,7 +73,7 @@ class UrbanAIPricingEngine {
 
 const engine = new UrbanAIPricingEngine();
 
-// Dados de treino (Imóveis em SP)
+// Dados de treino (Imóveis em SP) -- Reunindo dataset no Urban AI, conectar aqui.
 const mockProperties = [
     { id: 1, lat: -23.5505, lng: -46.6333, metroDistance: 0.2, amenitiesCount: 10, category: 2 }, // Centro - Premium
     { id: 2, lat: -23.6666, lng: -46.7000, metroDistance: 1.5, amenitiesCount: 3, category: 0 },  // Longe - Econômico
@@ -82,15 +82,15 @@ const mockProperties = [
 
 engine.initialize(mockProperties);
 
-// Cenário: GP de F1 em Interlagos
+// Cenário: GP de F1 em Interlagos - Conectar eventos contidos no DB aqui.
 const f1Event = { name: "GP de Fórmula 1", lat: -23.7013, lng: -46.6970 }; // Autódromo de Interlagos
 
-// Imóvel de teste: Próximo à Linha Esmeralda (Santo Amaro)
+// Imóvel de teste: Próximo à Linha Esmeralda (Santo Amaro) - Propriedade passada por parâmetro.
 const testProperty = { id: 101, lat: -23.6273, lng: -46.6945, metroDistance: 0.3, amenitiesCount: 5 };
 
 const result = engine.suggestPrice(testProperty, f1Event, 400);
 
-console.log("=== Sugestão Urban AI ===");
-console.log(JSON.stringify(result, null, 2));
+//console.log("=== Sugestão Urban AI ===");
+//console.log(JSON.stringify(result, null, 2));
 
 module.exports = UrbanAIPricingEngine;

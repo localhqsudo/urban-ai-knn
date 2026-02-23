@@ -1,59 +1,54 @@
 /**
- * Módulo de Isócronas e Cálculo de Tempo de Viagem
- * Simula a lógica de Grafos e Isócronas para São Paulo.
+ * TravelTimeEngine com integração real via Mapbox Directions API e Isochrones API
  */
 
-const turf = require('@turf/turf');
+require("dotenv").config();
+const axios = require("axios");
 
 class TravelTimeEngine {
     constructor() {
-        // Velocidades médias em SP (km/h)
-        this.velocities = {
-            walking: 5,
-            driving_peak: 12,
-            driving_offpeak: 30,
-            transit: 25 // Média Metrô/CPTM
-        };
+        this.token = process.env.MAPBOX_TOKEN;
+
+        if (!this.token) {
+            throw new Error("MAPBOX_TOKEN não definido nas variáveis de ambiente.");
+        }
     }
 
     /**
-     * Calcula o tempo de viagem estimado entre dois pontos.
-     * Em uma implementação real, isso consultaria um motor de roteamento (OSRM, GraphHopper ou Google Maps).
-     * Aqui simulamos considerando o "fator SP" (trânsito e conexões).
+     * Calcula o tempo real de viagem usando Mapbox Directions API
+     * Modes suportados: driving, walking, cycling, transit (beta)
      */
-    calculateTravelTime(origin, destination, mode = 'transit', isPeakHour = false) {
-        const distance = turf.distance(origin, destination, { units: 'kilometers' });
-        let velocity = this.velocities[mode];
+    async calculateTravelTime(origin, destination, mode = "driving") {
+        const url = `https://api.mapbox.com/directions/v5/mapbox/${mode}/${origin[0]},${origin[1]};${destination[0]},${destination[1]}?overview=false&access_token=${this.token}`;
 
-        if (mode === 'driving' && isPeakHour) {
-            velocity = this.velocities.driving_peak;
-        } else if (mode === 'driving') {
-            velocity = this.velocities.driving_offpeak;
+        const response = await axios.get(url);
+
+        const route = response.data.routes?.[0];
+        if (!route) {
+            throw new Error("Nenhuma rota encontrada pelo Mapbox.");
         }
 
-        // Adiciona um "overhead" de 20% para semáforos e baldeações
-        const timeInHours = (distance / velocity) * 1.2;
-        return timeInHours * 60; // retorna em minutos
+        // Mapbox retorna duração em segundos → convertemos para minutos
+        return route.duration / 60;
     }
 
     /**
-     * Gera um polígono de isócrona simplificado.
-     * Representa a área alcançável em X minutos.
+     * Gera isócrona real usando Mapbox Isochrones API
      */
-    generateIsochrone(center, maxMinutes, mode = 'transit') {
-        const velocity = this.velocities[mode];
-        const maxDistanceKm = (velocity * (maxMinutes / 60)) / 1.2;
-        
-        // Em um sistema real, o polígono seria irregular baseado nas vias.
-        // Aqui usamos um círculo para representar a área de influência lógica.
-        return turf.circle(center, maxDistanceKm, { steps: 64, units: 'kilometers' });
+    async generateIsochrone(center, minutes, mode = "driving") {
+        const url = `https://api.mapbox.com/isochrone/v1/mapbox/${mode}/${center[0]},${center[1]}?contours_minutes=${minutes}&polygons=true&access_token=${this.token}`;
+
+        const response = await axios.get(url);
+
+        return response.data; // GeoJSON real
     }
 
     /**
-     * Verifica se um imóvel está dentro da área de influência de um evento.
+     * Verifica se um imóvel está dentro da área de influência (tempo real)
      */
-    isPropertyNearEvent(propertyCoord, eventCoord, thresholdMinutes = 20) {
-        const time = this.calculateTravelTime(propertyCoord, eventCoord, 'transit');
+    async isPropertyNearEvent(propertyCoord, eventCoord, thresholdMinutes = 20) {
+        const time = await this.calculateTravelTime(propertyCoord, eventCoord, "driving");
+
         return {
             isNear: time <= thresholdMinutes,
             travelTime: time
@@ -62,3 +57,16 @@ class TravelTimeEngine {
 }
 
 module.exports = TravelTimeEngine;
+
+
+/*
+
+Criar variável de ambiente:
+MAPBOX_TOKEN=SEU_TOKEN_AQUI
+
+Instalar:
+npm install dotenv axios
+
+
+
+*/

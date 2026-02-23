@@ -17,12 +17,12 @@ class DisplacementCostMatrix {
     /**
      * Calcula o custo total (tempo + dinheiro) para ir do imóvel ao evento.
      */
-    calculateAttractivityScore(property, event, isPeakHour = true) {
+    async calculateAttractivityScore(property, event, isPeakHour = true) {
         const propertyCoord = [property.lng, property.lat];
         const eventCoord = [event.lng, event.lat];
 
         // 1. Tempo de viagem (minutos)
-        const travelTime = this.travelEngine.calculateTravelTime(propertyCoord, eventCoord, 'transit', isPeakHour);
+        const travelTime = await this.travelEngine.calculateTravelTime(propertyCoord, eventCoord, "driving");
 
         // 2. Custo financeiro estimado (Uber)
         const distance = require('@turf/turf').distance(propertyCoord, eventCoord, { units: 'kilometers' });
